@@ -27,6 +27,8 @@
                             {{ $value }}%
                         @elseif(($column['format'] ?? '') === 'date')
                             {{ $value ? \Illuminate\Support\Carbon::parse($value)->format('d M Y') : '' }}
+                        @elseif(($column['format'] ?? '') === 'month')
+                            {{ $value ? \Illuminate\Support\Carbon::parse($value.'-01')->format('F Y') : '' }}
                         @else
                             {{ $value }}
                         @endif

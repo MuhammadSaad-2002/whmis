@@ -152,6 +152,8 @@ class ReportController extends Controller
             'notes' => $data['notes'] ?? [],
             'filterValues' => $appliedFilters,
             'defaultDates' => $defaultDates,
+            'businessDate' => $today->toDateString(),
+            'dateRangeMax' => $monthlyIncentives ? $today->toDateString() : null,
             'options' => fn () => [
                 'customers' => in_array('customer', $meta['filters'])
                     ? ($key === CustomerReceiptReport::KEY || $monthlyIncentives ? Customer::withTrashed() : Customer::active())->orderBy('name')->get(['id', 'name']) : [],

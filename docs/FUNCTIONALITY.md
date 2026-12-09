@@ -273,6 +273,8 @@ table presentation.
 
 **Financial → Monthly Customer Incentives** defaults to the last completed
 month and supports an exact invoice-date range and optional customer filter.
+Quick ranges use the current Pakistan business date. Invalid dates show an
+error without clearing the draft filters or replacing the applied report.
 The report includes customer/month balances, product calculations with MP
 references, and payout history. The balances cover the full incentive months;
 only earned/waiting values and product detail are limited to the selected

@@ -34,7 +34,8 @@ class ReportChartData
                 }
                 $labels = [$title];
             } elseif ($kind === 'line' || $source === 'chronological') {
-                [$points, $interval] = $this->timeline($input, $group, $fields, $source === 'chronological');
+                [$points, $interval] = $this->timeline($input, $group, $fields,
+                    in_array($source, ['chronological', 'named-months'], true), $source === 'named-months');
                 $description = trim($description.' '.$interval);
             } else {
                 $points = $input->groupBy(fn (array $row) => $this->groupLabel($row, $group))
@@ -101,7 +102,7 @@ class ReportChartData
         return array_map(fn ($field) => $field === '#' ? $rows->count() : round($rows->sum($field), 2), array_keys($fields));
     }
 
-    private function timeline(Collection $rows, string $field, array $fields, bool $monthly): array
+    private function timeline(Collection $rows, string $field, array $fields, bool $monthly, bool $fullMonthName): array
     {
         // The monthly profit report already supplies an ordered, gap-free series with human-readable month labels.
         if ($field === 'month') {
@@ -117,7 +118,7 @@ class ReportChartData
         $days = $first->diffInDays($last);
         [$mode, $format, $subtitle] = match (true) {
             $days > 365 * 3 => ['year', 'Y', 'Grouped by year.'],
-            $monthly || $days > 90 => ['month', "M 'y", 'Grouped by month.'],
+            $monthly || $days > 90 => ['month', $fullMonthName ? 'F Y' : "M 'y", 'Grouped by month.'],
             $days > 30 => ['week', 'd M', 'Grouped by week (starting Monday).'],
             default => ['day', 'd M', 'Grouped by day.'],
         };
@@ -190,7 +191,7 @@ class ReportChartData
             ],
             CustomerMonthlyIncentiveReport::KEY => [
                 'monthly-incentive-trend' => $line('Incentive balances by month', 'month_start', ['month_payable' => 'Incentive', 'month_paid' => 'Paid', 'month_due' => 'Still due'],
-                    description: 'Whole-month amounts, grouped by the original incentive month.', source: 'chronological'),
+                    description: 'Whole-month amounts, grouped by the original incentive month.', source: 'named-months'),
                 'customer-incentive-balances' => $column('Paid and due by customer', 'customer', ['month_paid' => 'Paid', 'month_due' => 'Still due'],
                     description: 'Whole-month balances for customers included in the report.'),
             ],

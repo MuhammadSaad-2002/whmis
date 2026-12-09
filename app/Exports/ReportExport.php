@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Support\MoneyDisplay;
+use Illuminate\Support\Carbon;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
@@ -14,6 +15,7 @@ use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
 use PhpOffice\PhpSpreadsheet\RichText\RichText;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
@@ -90,6 +92,9 @@ class ReportExport extends DefaultValueBinder implements FromArray, ShouldAutoSi
                     $sheet->getColumnDimension($letter)->setAutoSize(false)->setWidth(36);
                     $sheet->getStyle($letter.($header + 1).":{$letter}{$dataEnd}")->getAlignment()->setWrapText(true);
                 }
+                if (($column['format'] ?? null) === 'month' && $dataEnd > $header) {
+                    $sheet->getStyle($letter.($header + 1).":{$letter}{$dataEnd}")->getNumberFormat()->setFormatCode('mmmm yyyy');
+                }
                 if (($column['format'] ?? null) === 'money') {
                     if ($dataEnd > $header) {
                         $sheet->getStyle($letter.($header + 1).":{$letter}{$dataEnd}")->getNumberFormat()->setFormatCode('#,##0.00');
@@ -121,6 +126,9 @@ class ReportExport extends DefaultValueBinder implements FromArray, ShouldAutoSi
 
         $data = array_map(fn ($row) => array_map(static function ($column) use ($row) {
             $value = $row[$column['key']] ?? '';
+            if (($column['format'] ?? null) === 'month' && $value !== '') {
+                return ExcelDate::PHPToExcel(Carbon::parse($value.'-01', 'UTC'));
+            }
             if (($column['wrap'] ?? false) && is_string($value) && $value !== '') {
                 // Mark free text so Excel keeps numeric-looking remarks verbatim.
                 $text = new RichText;

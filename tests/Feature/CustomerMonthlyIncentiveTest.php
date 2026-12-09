@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use Tests\TestCase;
 
 class CustomerMonthlyIncentiveTest extends TestCase
@@ -220,21 +222,43 @@ class CustomerMonthlyIncentiveTest extends TestCase
         $this->get(route('reports.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('catalog.Financial', fn ($reports) => collect($reports)->contains('key', $key)));
         $this->get(route('reports.show', ['key' => $key]))->assertInertia(fn (Assert $page) => $page
-            ->where('filterValues.from', '2026-11-01')->where('filterValues.to', '2026-11-30')->where('rows.0.range_earned', 140));
+            ->where('filterValues.from', '2026-11-01')->where('filterValues.to', '2026-11-30')
+            ->where('businessDate', '2026-12-09')->where('dateRangeMax', '2026-12-09')->where('rows.0.range_earned', 140));
         $query = ['key' => $key, 'customer_id' => $this->customer->id, 'from' => '2026-11-20', 'to' => '2026-11-30'];
         $this->get(route('reports.show', $query))->assertInertia(fn (Assert $page) => $page
             ->component('reports/show')->where('report.key', $key)->has('rows', 1)
+            ->where('filterValues.from', '2026-11-20')->where('filterValues.to', '2026-11-30')
+            ->where('columns.1.format', 'month')->where('rows.0.month', '2026-11')
             ->where('rows.0.range_earned', 70)->where('rows.0.range_pending', 70)->where('rows.0.month_paid', 30)->where('totals.month_due', 110)
             ->where('sections.0.rows.0.qty', 2)->where('sections.0.rows.0.mp_refs', 'MP-21')
-            ->where('sections.1.rows.0.reference', 'OLD-PAYOUT')->where('chartViews.0.id', 'monthly-incentive-trend'));
+            ->where('sections.1.rows.0.reference', 'OLD-PAYOUT')->where('chartViews.0.id', 'monthly-incentive-trend')
+            ->where('chartViews.0.points.0.label', 'November 2026'));
 
         $filename = $key.'-2026-11-20-to-2026-11-30';
         $this->get(route('reports.show', $query + ['format' => 'pdf']))->assertOk()->assertHeader('Content-Type', 'application/pdf')
             ->assertHeader('Content-Disposition', 'inline; filename='.$filename.'.pdf');
+        $report = app(CustomerMonthlyIncentiveReport::class)->build($query);
+        foreach ([$report, ...$report['sections']] as $table) {
+            $this->assertStringContainsString('November 2026', view('pdf.partials.report-table', $table)->render());
+        }
         Excel::fake();
         $this->get(route('reports.show', $query + ['format' => 'xlsx']))->assertOk();
-        Excel::assertDownloaded($filename.'.xlsx', fn (ReportExport $export) => collect($export->array())
-            ->contains(fn (array $row) => in_array('OLD-PAYOUT', array_map('strval', $row), true)));
+        Excel::assertDownloaded($filename.'.xlsx', function (ReportExport $export) {
+            $sheet = (new Spreadsheet)->getActiveSheet();
+            $headerRows = count($export->headings());
+            $rows = $export->array();
+            $sheet->fromArray($export->headings());
+            $sheet->fromArray($rows, null, 'A'.($headerRows + 1));
+            $export->styles($sheet);
+            $serial = ExcelDate::PHPToExcel(Carbon::parse('2026-11-01', 'UTC'));
+            $monthRows = array_keys(array_filter($rows, fn (array $row) => ($row[1] ?? null) === $serial));
+            $this->assertCount(3, $monthRows);
+            foreach ($monthRows as $index) {
+                $this->assertSame('November 2026', $sheet->getCell('B'.($index + $headerRows + 1))->getFormattedValue());
+            }
+
+            return collect($rows)->contains(fn (array $row) => in_array('OLD-PAYOUT', array_map('strval', $row), true));
+        });
         $this->getJson(route('reports.show', ['key' => $key, 'from' => '2026-12-02', 'to' => '2026-12-31']))
             ->assertUnprocessable()->assertJsonValidationErrors('from');
     }

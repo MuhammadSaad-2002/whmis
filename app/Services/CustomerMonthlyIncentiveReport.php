@@ -63,7 +63,7 @@ class CustomerMonthlyIncentiveReport
             }
         }
 
-        $scopeColumns = [$this->column('customer', 'Customer', wrap: true), $this->column('month', 'Incentive Month')];
+        $scopeColumns = [$this->column('customer', 'Customer', wrap: true), $this->column('month', 'Incentive Month', 'month')];
         $summaryMoney = [
             'range_earned' => 'Earned in Range', 'range_pending' => 'Waiting in Range', 'month_payable' => 'Month Incentive',
             'month_paid' => 'Month Paid', 'month_due' => 'Month Due', 'month_excess' => 'Month Excess',

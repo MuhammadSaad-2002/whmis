@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import AppLayout from '@/layouts/app-layout';
-import { amount, qty, shiftDate, shortDate, totalAmount } from '@/lib/format';
+import { amount, monthLabel, qty, shiftDate, shortDate, totalAmount } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
@@ -36,7 +36,7 @@ interface Column {
     key: string;
     label: string;
     align?: 'right';
-    format?: 'money' | 'qty' | 'date' | 'pct';
+    format?: 'money' | 'qty' | 'date' | 'month' | 'pct';
     final?: boolean;
     wrap?: boolean;
 }
@@ -65,6 +65,8 @@ interface Props extends ReportTableData {
     notes?: string[];
     filterValues: Record<string, string | undefined>;
     defaultDates: { from: string; to: string };
+    businessDate: string;
+    dateRangeMax: string | null;
     options: { customers: Option[]; suppliers: Option[]; products: Option[] };
 }
 
@@ -108,6 +110,8 @@ function formatCell(value: string | number | null, format?: Column['format'], fi
             return qty(value);
         case 'date':
             return shortDate(String(value));
+        case 'month':
+            return monthLabel(String(value));
         case 'pct':
             return `${value}%`;
         default:
@@ -370,6 +374,8 @@ export default function ReportShow({
     notes = [],
     filterValues,
     defaultDates,
+    businessDate,
+    dateRangeMax,
     options,
 }: Props) {
     const breadcrumbs: BreadcrumbItem[] = [
@@ -386,13 +392,11 @@ export default function ReportShow({
     const [showVisuals, setShowVisuals] = useState(true);
     const [viewId, setViewId] = useState('');
     const [draftFilters, setDraftFilters] = useState<Record<string, string | undefined>>({ ...filterValues });
-
-    useEffect(() => {
-        setDraftFilters({ ...filterValues });
-    }, [filterValues]);
+    const [filterErrors, setFilterErrors] = useState<string[]>([]);
 
     useEffect(() => {
         setFilterOpen(false);
+        setFilterErrors([]);
         setMetricKey('');
         setChartLimit('10');
         setChartOrder('desc');
@@ -405,8 +409,10 @@ export default function ReportShow({
             preserveState: true,
             preserveScroll: true,
             replace: true,
-            only: ['columns', 'rows', 'totals', 'chart', 'chartViews', 'groupBy', 'sections', 'sectionTitle', 'context', 'notes', 'filterValues'],
-            onStart: () => setIsLoading(true),
+            only: ['columns', 'rows', 'totals', 'chart', 'chartViews', 'groupBy', 'sections', 'sectionTitle', 'context', 'notes',
+                'filterValues', 'defaultDates', 'businessDate', 'dateRangeMax'],
+            onStart: () => { setIsLoading(true); setFilterErrors([]); },
+            onError: (errors) => setFilterErrors(Object.values(errors)),
             onSuccess: () => {
                 if (closeFilters) setFilterOpen(false);
             },
@@ -417,14 +423,28 @@ export default function ReportShow({
     const has = (filter: string) => report.filters.includes(filter);
 
     const setDraftFilter = (key: string, value: string | undefined) => {
+        setFilterErrors([]);
         setDraftFilters((current) => ({ ...current, [key]: value }));
     };
 
-    const clearDraftFilters = () => setDraftFilters(has('date_range') ? { ...defaultDates } : {});
+    const clearDraftFilters = () => {
+        setFilterErrors([]);
+        setDraftFilters(has('date_range') ? { ...defaultDates } : {});
+    };
 
     const closeFilterPanel = () => {
         setDraftFilters({ ...filterValues });
+        setFilterErrors([]);
         setFilterOpen(false);
+    };
+
+    const toggleFilterPanel = () => {
+        if (filterOpen) closeFilterPanel();
+        else {
+            setDraftFilters({ ...filterValues });
+            setFilterErrors([]);
+            setFilterOpen(true);
+        }
     };
 
     const applyDraftFilters = () => {
@@ -443,8 +463,9 @@ export default function ReportShow({
     };
 
     const applyDatePreset = (preset: 'today' | 'month' | '90') => {
-        const to = defaultDates.to;
-        const range = { from: preset === 'month' ? defaultDates.from : preset === '90' ? shiftDate(to, -89) : to, to };
+        const to = businessDate;
+        const range = { from: preset === 'month' ? `${to.slice(0, 7)}-01` : preset === '90' ? shiftDate(to, -89) : to, to };
+        setFilterErrors([]);
         setDraftFilters((current) => ({ ...current, ...range }));
     };
 
@@ -463,7 +484,9 @@ export default function ReportShow({
         return `${route('reports.show', report.key)}?${params}`;
     };
 
-    const invalidDates = has('date_range') && !!draftFilters.from && !!draftFilters.to && draftFilters.from > draftFilters.to;
+    const dateError = !has('date_range') ? null
+        : dateRangeMax && [draftFilters.from, draftFilters.to].some((date) => date && date > dateRangeMax) ? 'Invoice dates cannot be after today.'
+        : draftFilters.from && draftFilters.to && draftFilters.from > draftFilters.to ? 'The From date must be on or before the To date.' : null;
     const activeFilterCount = [
         has('date_range') &&
             ((filterValues.from || defaultDates.from) !== defaultDates.from || (filterValues.to || defaultDates.to) !== defaultDates.to),
@@ -544,7 +567,7 @@ export default function ReportShow({
                                     className="hbtn"
                                     aria-expanded={filterOpen}
                                     aria-controls="report-filter-panel"
-                                    onClick={() => setFilterOpen((open) => !open)}
+                                    onClick={toggleFilterPanel}
                                 >
                                     <SlidersHorizontal className="i" /> Filters
                                     {activeFilterCount > 0 && <span className="report-filter-count">{activeFilterCount}</span>}
@@ -609,6 +632,7 @@ export default function ReportShow({
                                             <Input
                                                 id="report-from"
                                                 type="date"
+                                                max={dateRangeMax ?? undefined}
                                                 value={draftFilters.from ?? ''}
                                                 onChange={(e) => setDraftFilter('from', e.target.value)}
                                             />
@@ -618,6 +642,7 @@ export default function ReportShow({
                                             <Input
                                                 id="report-to"
                                                 type="date"
+                                                max={dateRangeMax ?? undefined}
                                                 value={draftFilters.to ?? ''}
                                                 onChange={(e) => setDraftFilter('to', e.target.value)}
                                             />
@@ -752,7 +777,10 @@ export default function ReportShow({
                                     </Button>
                                 </div>
                             )}
-                            {invalidDates && <p className="text-destructive mt-2 text-xs">The From date must be on or before the To date.</p>}
+                            {(dateError || filterErrors.length > 0) && <div role="alert" className="text-destructive mt-2 text-xs">
+                                {dateError && <p>{dateError}</p>}
+                                {filterErrors.map((message, index) => <p key={index}>{message}</p>)}
+                            </div>}
                             <div className="mt-3 flex flex-wrap justify-end gap-2 border-t pt-3">
                                 {activeFilterCount > 0 && (
                                     <Button variant="ghost" size="sm" disabled={isLoading} onClick={clearDraftFilters}>
@@ -762,7 +790,7 @@ export default function ReportShow({
                                 <Button variant="outline" size="sm" disabled={isLoading} onClick={closeFilterPanel}>
                                     Cancel
                                 </Button>
-                                <Button size="sm" disabled={invalidDates || isLoading} onClick={applyDraftFilters}>
+                                <Button size="sm" disabled={!!dateError || isLoading} onClick={applyDraftFilters}>
                                     {isLoading ? 'Applying…' : 'Apply Filters'}
                                 </Button>
                             </div>

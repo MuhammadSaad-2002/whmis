@@ -7,8 +7,7 @@ export type Option = { id: number; name: string; status?: string; deleted_at?: s
 export type RateMode = 'fixed' | 'percent' | 'off';
 export type Rate = { mode: RateMode; rate: number; effective_month: string };
 
-const monthFormatter = new Intl.DateTimeFormat('en-PK', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-export const monthLabel = (month: string) => monthFormatter.format(new Date(`${month.slice(0, 7)}-01T00:00:00Z`));
+export { monthLabel } from '@/lib/format';
 export const pkMoney = (paisa: number) => money(paisa / 100);
 export const rateLabel = ({ mode, rate }: Pick<Rate, 'mode' | 'rate'>) => mode === 'off' ? 'No incentive' : mode === 'fixed' ? `${pkMoney(rate)} / unit` : `${qty(rate / 100)}%`;
 export const options = (records: Option[]) => records.map(({ id, name, deleted_at }) => ({ value: String(id), label: deleted_at ? `${name} (archived)` : name }));

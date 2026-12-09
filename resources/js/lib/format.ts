@@ -76,6 +76,14 @@ export function shortDate(value: string | null | undefined): string {
     return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: calendarOnly ? 'UTC' : undefined });
 }
 
+const monthFormatter = new Intl.DateTimeFormat('en-PK', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+export function monthLabel(value: string | null | undefined): string {
+    if (!value) return '—';
+    const date = new Date(`${value.slice(0, 7)}-01T00:00:00Z`);
+    return Number.isNaN(date.getTime()) ? '—' : monthFormatter.format(date);
+}
+
 export function shiftDate(date: string, days: number): string {
     const day = new Date(date + 'T00:00:00Z');
     day.setUTCDate(day.getUTCDate() + days);

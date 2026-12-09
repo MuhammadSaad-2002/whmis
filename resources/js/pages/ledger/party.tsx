@@ -1,6 +1,6 @@
 import { MasterStatus, RegisterLayout, RegisterList, RegisterMetric } from '@/components/master-register';
 import AppLayout from '@/layouts/app-layout';
-import { amount, money, pakistanDate, shiftDate, shortDate, totalAmount, totalMoney } from '@/lib/format';
+import { amount, money, monthLabel, pakistanDate, shiftDate, shortDate, totalAmount, totalMoney } from '@/lib/format';
 import { Head, Link, router } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -144,7 +144,7 @@ export default function LedgerParty({ party, partyType, statement, aging, outsta
                         <tbody>
                             {!incentives.length && <tr><td colSpan={5} className="empty">No monthly incentive activity.</td></tr>}
                             {incentives.map(row => <tr key={row.month}>
-                                <td><Link className="inv" href={route('customer-incentives.index', { customer: party.id, month: row.month })}>{row.month}</Link></td>
+                                <td><Link className="inv" href={route('customer-incentives.index', { customer: party.id, month: row.month })}>{monthLabel(row.month)}</Link></td>
                                 <td className="r num">{money(row.pending / 100)}</td>
                                 <td className="r num">{money(row.paid / 100)}</td>
                                 <td className="r num font-semibold">{money(row.due / 100)}</td>
