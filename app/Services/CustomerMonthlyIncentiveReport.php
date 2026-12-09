@@ -72,36 +72,41 @@ class CustomerMonthlyIncentiveReport
         foreach ($summaryMoney as $key => $label) $columns[] = $this->column($key, $label, 'money');
 
         return [
-            'columns' => $columns, 'rows' => $rows, 'totals' => $this->totals($rows, array_keys($summaryMoney)),
+            'columns' => $this->printColumns($columns, [20, 14, 11, 11, 12, 10, 10, 12]),
+            'rows' => $rows, 'totals' => $this->totals($rows, array_keys($summaryMoney)),
             'section_title' => 'Customer and Month Summary',
             'sections' => [
                 [
                     'title' => 'Product Calculation in Date Range',
-                    'columns' => [...$scopeColumns, $this->column('product', 'Product', wrap: true), $this->column('rule', 'Applied Rule', wrap: true),
+                    'columns' => $this->printColumns([...$scopeColumns, $this->column('product', 'Product', wrap: true), $this->column('rule', 'Applied Rule', wrap: true),
                         $this->column('rate', 'Rate'), $this->column('qty', 'Net Qty Ordered', 'qty'), $this->column('mp_refs', 'MP Refs (Paid Invoices)', wrap: true),
                         $this->column('earned', 'Earned', 'money'), $this->column('pending', 'Waiting', 'money')],
+                        [15, 13, 17, 13, 8, 11, 11, 6, 6], ['mp_refs' => 'Paid MP Refs']),
                     'rows' => $products, 'totals' => $this->totals($products, ['qty', 'earned', 'pending']),
                 ],
                 [
                     'title' => 'Payout History for Listed Months',
-                    'columns' => [...$scopeColumns, $this->column('paid_on', 'Paid On', 'date'), $this->column('reference', 'Reference', wrap: true),
+                    'columns' => $this->printColumns([...$scopeColumns, $this->column('paid_on', 'Paid On', 'date'), $this->column('reference', 'Reference', wrap: true),
                         $this->column('source', 'Source'), $this->column('status', 'Record Status'), $this->column('amount', 'Amount', 'money')],
+                        [21, 15, 12, 20, 11, 11, 10]),
                     'rows' => $payouts, 'totals' => [],
                 ],
             ],
             'dates' => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
             'context' => 'Invoice dates: '.$from->format('d M Y').' to '.$to->format('d M Y'),
-            'notes' => [
-                'Earned and waiting use the selected invoice dates. Incentive, paid, due and excess cover each whole incentive month, including payouts recorded later.',
-                'Bonus units are excluded and billed returns are deducted. Only fully paid invoices earn incentives; payouts become due after month-end.',
-                'Historical payouts count toward month paid. Reversed payouts are shown for reference and excluded from month paid.',
-            ],
         ];
     }
 
     private function column(string $key, string $label, ?string $format = null, bool $wrap = false): array
     {
         return ['key' => $key, 'label' => $label, 'align' => in_array($format, ['money', 'qty'], true) ? 'right' : 'left', 'format' => $format, 'wrap' => $wrap];
+    }
+
+    private function printColumns(array $columns, array $widths, array $labels = []): array
+    {
+        return array_map(fn (array $column, int $width) => $column + [
+            'pdf_width' => $width, 'pdf_label' => $labels[$column['key']] ?? $column['label'],
+        ], $columns, $widths);
     }
 
     private function totals(array $rows, array $keys): array

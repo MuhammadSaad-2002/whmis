@@ -227,6 +227,7 @@ class CustomerMonthlyIncentiveTest extends TestCase
         $query = ['key' => $key, 'customer_id' => $this->customer->id, 'from' => '2026-11-20', 'to' => '2026-11-30'];
         $this->get(route('reports.show', $query))->assertInertia(fn (Assert $page) => $page
             ->component('reports/show')->where('report.key', $key)->has('rows', 1)
+            ->where('notes', [])
             ->where('filterValues.from', '2026-11-20')->where('filterValues.to', '2026-11-30')
             ->where('columns.1.format', 'month')->where('rows.0.month', '2026-11')
             ->where('rows.0.range_earned', 70)->where('rows.0.range_pending', 70)->where('rows.0.month_paid', 30)->where('totals.month_due', 110)
@@ -239,8 +240,14 @@ class CustomerMonthlyIncentiveTest extends TestCase
             ->assertHeader('Content-Disposition', 'inline; filename='.$filename.'.pdf');
         $report = app(CustomerMonthlyIncentiveReport::class)->build($query);
         foreach ([$report, ...$report['sections']] as $table) {
-            $this->assertStringContainsString('November 2026', view('pdf.partials.report-table', $table)->render());
+            $html = view('pdf.partials.report-table', $table)->render();
+            $this->assertStringContainsString('November 2026', $html);
+            $this->assertStringContainsString('sized-report-columns', $html);
+            $this->assertSame(100, array_sum(array_column($table['columns'], 'pdf_width')));
         }
+        $productTable = view('pdf.partials.report-table', $report['sections'][0])->render();
+        $this->assertStringContainsString('Paid MP Refs', $productTable);
+        $this->assertStringNotContainsString('width: 24%;', $productTable);
         Excel::fake();
         $this->get(route('reports.show', $query + ['format' => 'xlsx']))->assertOk();
         Excel::assertDownloaded($filename.'.xlsx', function (ReportExport $export) {

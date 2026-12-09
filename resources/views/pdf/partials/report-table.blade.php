@@ -1,8 +1,12 @@
-<table class="items @if(count($columns) > 8) compact @endif">
+@php
+    $sizedColumns = $columns !== [] && count(array_column($columns, 'pdf_width')) === count($columns);
+@endphp
+<table class="items @if(count($columns) > 8) compact @endif @if($sizedColumns) sized-report-columns @endif">
     <thead>
         <tr>
             @foreach($columns as $column)
-                <th @if(($column['align'] ?? '') === 'right') class="num" @endif @if($column['wrap'] ?? false) style="width: 24%;" @endif>{{ $column['label'] }}</th>
+                <th @if(($column['align'] ?? '') === 'right') class="num" @endif
+                    @if(isset($column['pdf_width'])) style="width: {{ $column['pdf_width'] }}%;" @elseif($column['wrap'] ?? false) style="width: 24%;" @endif>{{ $column['pdf_label'] ?? $column['label'] }}</th>
             @endforeach
         </tr>
     </thead>

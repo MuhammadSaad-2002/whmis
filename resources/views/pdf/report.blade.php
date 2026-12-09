@@ -19,6 +19,8 @@
             table.items th.num { text-align: right; }
             table.items.compact td { font-size: 9pt; }
         @endif
+        table.items.sized-report-columns { table-layout: fixed; }
+        table.items.sized-report-columns th { font-size: 8.5pt; padding: 3pt 4pt; line-height: 1.2; white-space: nowrap; }
         .negative-guide { margin: 8px 0; padding: 6px 8px; border-left: 3px solid #dc2626; background: #fff7f7; color: #7f1d1d; font-size: 8.5px; line-height: 1.45; }
         .negative-value { color: #b91c1c; font-weight: bold; }
         .section-title { margin-top: 14px; page-break-after: avoid; }
