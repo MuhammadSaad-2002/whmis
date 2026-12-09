@@ -188,6 +188,12 @@ class ReportChartData
                 'incentive-mix' => $share('Incentive use by type', 'type', 'times', 'qty', 'Share of rule applications, not invoices or money.'),
                 'incentive-rules' => $column('Incentive value by rule', 'rule', ['value_given' => 'Total incentive value', 'discount' => 'Discount component']),
             ],
+            CustomerMonthlyIncentiveReport::KEY => [
+                'monthly-incentive-trend' => $line('Incentive balances by month', 'month_start', ['month_payable' => 'Incentive', 'month_paid' => 'Paid', 'month_due' => 'Still due'],
+                    description: 'Whole-month amounts, grouped by the original incentive month.', source: 'chronological'),
+                'customer-incentive-balances' => $column('Paid and due by customer', 'customer', ['month_paid' => 'Paid', 'month_due' => 'Still due'],
+                    description: 'Whole-month balances for customers included in the report.'),
+            ],
             'purchase-register' => [
                 'purchasing-trend' => $line('Purchase activity over time', 'invoice_date', ['total_amount' => 'Posted purchases', 'total_margin' => 'Expected margin']),
                 'supplier-spend' => $share('Purchase value by supplier', 'company', 'total_amount'),

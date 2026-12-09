@@ -74,6 +74,12 @@ descriptions, list summaries, morph maps, and HTTP smoke coverage.
   posted return; that would restore the same stock twice. Keep physical return
   quantities separate from billed-quantity, discount and tax calculations.
 - Incentives: rules fill line fields; posting math should not special-case incentive internals.
+- `CustomerMonthlyIncentiveTest` covers append-only monthly rule versions,
+  exact invoice-date filtering with whole-month balances, full-payment
+  eligibility, PDF totals, field role restrictions and payout isolation from
+  sales incentive rules, trade receivables and inventory.
+  The Financial report reuses that projection and is tested for date scope,
+  whole-month payout balances, export contents, and permissions.
 - Reports: netting returns, bonus quantities, sample/loan segregation, and PHP date grouping exist to keep SQLite tests and MySQL production aligned. Keep invoice-cohort reports distinct from transaction-date activity reports, and always net returned COGS with returned revenue. The Stock on Loan report uses `loan_date`, groups rows by product, includes settled loan transactions, and derives dated returns from stock movements while loan items retain aggregate quantities. Dashboard period figures and charts must use the selected range and `ReportService` math so posted credit/debit notes are deducted consistently.
 - Stock-loan return history is derived from the append-only stock movements and
   aggregated by product/day. Do not substitute `closed_at` for a physical return

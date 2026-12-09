@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Company;
 use App\Models\Customer;
+use App\Services\CustomerMonthlyIncentives;
 use App\Services\FinancialPositionPdfCharts;
 use App\Services\LedgerService;
 use App\Services\ReportPdfRenderer;
@@ -27,6 +28,8 @@ class LedgerController extends Controller
             'statement' => $this->ledger->statement($customer, $from, $to),
             'aging' => $this->ledger->aging($customer),
             'outstanding' => $this->ledger->outstanding($customer),
+            'incentives' => fn () => $request->user()->can('view-customer-incentives')
+                ? app(CustomerMonthlyIncentives::class)->ledger($customer) : null,
             'filters' => $request->only('from', 'to'),
         ]);
     }

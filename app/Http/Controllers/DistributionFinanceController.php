@@ -16,7 +16,7 @@ class DistributionFinanceController
 {
     private const RECEIPTS = ['receipt', 'refund_recovery', 'shortage_repayment', 'recovery_repayment', 'advance_repayment', 'reconciliation_surplus'];
 
-    private const PAYOUTS = ['supplier_payment', 'customer_refund', 'commission_payout', 'advance', 'salary_payment', 'expense'];
+    private const PAYOUTS = ['supplier_payment', 'customer_refund', 'commission_payout', 'advance', 'salary_payment', 'expense', 'customer_incentive_payout', 'customer_incentive_reversal'];
 
     private const LEDGER_FILTERS = [
         'opening' => ['opening'], 'receipt' => self::RECEIPTS, 'payout' => self::PAYOUTS,

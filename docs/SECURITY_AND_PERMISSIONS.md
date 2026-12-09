@@ -162,6 +162,17 @@ profile). Audit HR records require the corresponding HR view permission, includi
 salary audits. HR reports enforce permission before PDF/Excel export. Existing
 dashboard/ledger/general report permissions expose aggregate HR financial totals.
 
+## Customer monthly incentives
+
+The activity register, monthly rule register/history, incentive PDF and customer incentive subledger require
+`customers.view`, `ledger.view`, and `dashboard.view_all`. Stand-alone Booker
+and Salesman roles cannot access them. Rate configuration also requires
+`customers.manage`; posting, recording historical payouts, and reversing payouts
+require `payments.manage` and `finance.post`. New payouts and live reversals
+also enforce Cash & Bank account permissions.
+The Financial report and its exports require both general report access and
+the customer incentives view permission.
+
 ## Sensitive deployment rules
 
 - Real `.env` files and secrets must not be committed.

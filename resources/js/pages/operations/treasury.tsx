@@ -272,6 +272,6 @@ function Ledger({ accountId, entries, filters, onlyOpening }: { accountId: numbe
 function movementTone(kind: string) {
     if (kind.includes('transfer')) return 'bg-chart-1/10 text-chart-1';
     if (['receipt', 'refund_recovery', 'shortage_repayment', 'recovery_repayment', 'advance_repayment'].includes(kind)) return 'bg-accent text-accent-foreground';
-    if (['supplier_payment', 'customer_refund', 'commission_payout', 'advance', 'salary_payment', 'expense'].includes(kind)) return 'bg-destructive/10 text-destructive';
+    if (['supplier_payment', 'customer_refund', 'commission_payout', 'advance', 'salary_payment', 'expense', 'customer_incentive_payout'].includes(kind)) return 'bg-destructive/10 text-destructive';
     return 'bg-muted text-muted-foreground';
 }

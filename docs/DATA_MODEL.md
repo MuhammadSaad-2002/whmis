@@ -123,6 +123,17 @@ booking date and the timestamp used for dispatch scheduling.
   separate ledger adjustment preserves exact legacy allocations or excludes
   unbacked credit. See the manual SQL: 2026_11_24_store_monetary_rounding.sql.
 
+- `customer_monthly_incentive_rates` stores effective-month customer and product
+  rate versions. The optional rule name is stored on each version, and older
+  imports use a display fallback. Scope is the customer and product (null for
+  all products). Changes append rather than updating older versions. See the
+  [rule-name migration SQL](../database/manual/2026_12_09_add_customer_monthly_incentive_rule_name.sql).
+  `customer_monthly_incentive_payouts` is a separate customer
+  subledger with exact amounts, references, basis snapshots and reversal history.
+  New payouts and their reversals create Cash & Bank entries; historical payouts
+  do not. Neither changes trade ledger rows, invoices or inventory. See
+  [manual SQL](../database/manual/2026_12_09_create_customer_monthly_incentives.sql).
+
 ## Number series
 
 HR adds `EMP`, `PRL`, and `HRT` employee/payroll/employee-transaction series.

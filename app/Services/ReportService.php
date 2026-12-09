@@ -73,6 +73,9 @@ class ReportService
             'stock-on-loan' => ['title' => 'Stock on Loan', 'category' => 'Loans', 'description' => 'Loans dated in the period, with received/sent quantities, dated returns and current balances', 'filters' => ['date_range', 'direction', 'supplier', 'product']],
             'outstanding' => ['title' => 'Outstanding & Aging', 'category' => 'Financial', 'description' => 'Receivables per customer with aging buckets', 'filters' => []],
             CustomerReceiptReport::KEY => ['title' => 'Actual Customer Receipts', 'category' => 'Financial', 'description' => 'Completed customer cash and bank receipts, excluding non-cash settlement and employee shortages', 'filters' => ['date_range', 'customer']],
+            CustomerMonthlyIncentiveReport::KEY => ['title' => 'Monthly Customer Incentives', 'category' => 'Financial',
+                'description' => 'Customer and product incentives, payments, and balances by incentive month', 'filters' => ['date_range', 'customer'],
+                'permission' => 'view-customer-incentives'],
             'supplier-payables' => ['title' => 'Supplier Payables', 'category' => 'Financial', 'description' => 'What you owe each supplier', 'filters' => []],
             'profit-by-month' => ['title' => 'Monthly Sales & Profit', 'category' => 'Financial', 'description' => '12-month trend of posted sales, costs, operating expenses, profit and actual receipts', 'filters' => []],
         ] + HrReportService::catalog();
@@ -83,6 +86,7 @@ class ReportService
         if ($key === SupplierPurchaseValueReport::KEY) {
             return app(SupplierPurchaseValueReport::class)->build(isset($filters['company_id']) ? (int) $filters['company_id'] : null);
         }
+        if ($key === CustomerMonthlyIncentiveReport::KEY) return app(CustomerMonthlyIncentiveReport::class)->build($filters);
         if (isset(HrReportService::catalog()[$key])) return app(HrReportService::class)->build($key, $filters);
         [$from, $to] = $this->range($filters);
 

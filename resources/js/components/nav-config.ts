@@ -71,6 +71,8 @@ export const navGroups: PermittedNavGroup[] = [
             { title: 'Daily Reconciliation', url: '/daily-reconciliation', icon: Banknote, permission: 'distribution.reconcile' },
             { title: 'Cash & Bank', url: '/treasury', icon: Banknote, permission: 'treasury.view' },
             { title: 'Finance Approvals', url: '/finance-approvals', icon: ShieldCheck, permission: 'finance.review' },
+            { title: 'Customer Incentives', url: '/customer-incentives', icon: BadgePercent, permission: 'view-customer-incentives', keywords: ['monthly rebate', 'customer payouts'] },
+            { title: 'Monthly Incentive Rules', url: '/customer-incentives/rules', icon: BadgePercent, permission: 'view-customer-incentives', keywords: ['monthly rebate rules', 'customer rates'] },
         ],
     },
     {
@@ -148,7 +150,7 @@ export const workspaceNavGroups: PermittedNavGroup[] = [
     {
         label: 'Finance & Recovery',
         icon: Banknote,
-        items: itemsFor('/collections', '/ledger/position', '/my-collections', '/daily-reconciliation', '/treasury', '/finance-approvals'),
+        items: itemsFor('/collections', '/ledger/position', '/my-collections', '/daily-reconciliation', '/treasury', '/finance-approvals', '/customer-incentives', '/customer-incentives/rules'),
     },
     {
         label: 'People & Payroll',

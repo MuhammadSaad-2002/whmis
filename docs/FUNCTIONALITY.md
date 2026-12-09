@@ -226,12 +226,57 @@ verification, Cash & Bank, refunds, and employee commissions.
 - Supplier statements: `/ledger/suppliers/{company}` and PDF.
 - Ledger is morphic across customers and suppliers.
 
+### Customer monthly incentives
+
+Finance & Recovery → Monthly Incentive Rules (`/customer-incentives/rules`)
+lists named rules by customer and product. Create the same rule for one, several,
+or all currently active customers in one step. Each customer receives their own
+rule history; existing rules for the same scope are left unchanged, and customers
+created later are not automatically included. Add a new version from a later open
+or future month to change an existing rule. History shows each
+saved version, its effective month and who recorded it. Product rules override
+the all-products rule; a no-incentive version can exclude a product. Initial
+rules can be backdated for setup where they won't affect posted payouts.
+
+Finance & Recovery → Customer Incentives (`/customer-incentives`) calculates
+matching sales automatically and groups them by customer and invoice month.
+Filter by exact invoice dates (up to two years) and optionally by customer.
+Open a customer to see the applied rule, product totals, invoice and MP
+references, full-payment status, billed and returned units, net charges and
+each line's incentive. Bonus units are excluded. The date filter changes the
+matched sales and estimates, not the full-month amounts already paid or payable.
+Percentage rates use the price actually charged across those units, after line
+and invoice discounts and tax, before invoice round-off.
+
+An invoice unlocks only when verified cash or bank receipts cover its net amount
+in full. Partial payments, unverified collections, and non-cash credits or
+shortages do not unlock it. Late receipts unlock the original invoice month.
+Eligibility honors the existing stored whole-rupee settlement rounding.
+Payables are available after month-end. The plain PDF lists the customer, date
+range, product quantities, rates, amounts and comma-separated MP invoice
+references. It ends with a blank stamp box and a receiver signature line, and
+uses the filename `monthly-incentive-<customer>-<yyyy-mm>.pdf`.
+
+Use **Record historical payout** for a payment already made: it records its
+actual date, amount and reference without moving cash again. **Post payout**
+records a new payment against the selected Cash & Bank account. The customer
+ledger shows a separate incentive summary without changing trade receivables.
+Returns or reversals can change the preview; prior payouts are retained and any
+excess is flagged for review, not automatically recovered.
+
 ## Reports
 
 Reports are registered in `ReportService::catalog()` and rendered by the generic
 reports page/export pipeline. The reports centre groups report definitions by
 business area, and report datasets can declare a `group_by` field for grouped
 table presentation.
+
+**Financial → Monthly Customer Incentives** defaults to the last completed
+month and supports an exact invoice-date range and optional customer filter.
+The report includes customer/month balances, product calculations with MP
+references, and payout history. The balances cover the full incentive months;
+only earned/waiting values and product detail are limited to the selected
+invoice dates. The report supports charts and Excel/PDF exports.
 
 `product-sales` is an invoice-cohort profitability report: the date range selects
 sales invoices, then every posted return against those invoices is netted from

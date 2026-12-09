@@ -6,6 +6,7 @@ use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\CustomerIncentiveController;
 use App\Http\Controllers\IncentiveRuleController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DistributionFinanceController;
@@ -181,6 +182,20 @@ Route::middleware(['auth', 'licensed'])->group(function () {
         ->middleware(['can:customers.view', 'can:customers.manage']);
     Route::get('customers/{customer}/license', [CustomerController::class, 'downloadLicense'])
         ->middleware('can:view-customer-license')->name('customers.license.download');
+    Route::prefix('customer-incentives')->name('customer-incentives.')->controller(CustomerIncentiveController::class)
+        ->middleware('can:view-customer-incentives')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('rules', 'rules')->name('rules');
+            Route::post('rules', 'createRates')->middleware('can:configure-customer-incentives')->name('rules.store');
+            Route::get('rules/{rule}/history', 'rateHistory')->whereNumber('rule')->name('rules.history');
+            Route::get('{customer}/pdf', 'pdf')->whereNumber('customer')->name('pdf');
+            Route::post('{customer}/rates', 'rate')->whereNumber('customer')->middleware('can:configure-customer-incentives')->name('rates');
+            Route::middleware('can:pay-customer-incentives')->group(function () {
+                Route::post('{customer}/payouts', 'payout')->whereNumber('customer')->name('payouts');
+                Route::post('{customer}/historical', 'historical')->whereNumber('customer')->name('historical');
+                Route::post('{customer}/payouts/{payout}/reverse', 'reverse')->whereNumber(['customer', 'payout'])->name('reverse');
+            });
+        });
     Route::post('customers-import', [CustomerController::class, 'import'])
         ->middleware('can:customers.manage')->name('customers.import');
     Route::get('customers-import/template', [CustomerController::class, 'template'])

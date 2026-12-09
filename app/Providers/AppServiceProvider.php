@@ -19,6 +19,7 @@ use App\Models\SampleReceipt;
 use App\Models\StockAdjustment;
 use App\Models\StockLoan;
 use App\Models\User;
+use App\Services\CustomerMonthlyIncentives;
 use App\Support\PermissionCheck;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
@@ -41,6 +42,9 @@ class AppServiceProvider extends ServiceProvider
     {
         Gate::define('view-supplier-details', fn (User $user) => $user->canViewSupplierDetails());
         Gate::define('view-customer-license', fn (User $user) => ! $user->isFieldBooker() && $user->can('customers.view'));
+        Gate::define('view-customer-incentives', [CustomerMonthlyIncentives::class, 'canView']);
+        Gate::define('configure-customer-incentives', fn (User $user) => $user->can('view-customer-incentives') && $user->can('customers.manage'));
+        Gate::define('pay-customer-incentives', fn (User $user) => $user->can('view-customer-incentives') && $user->can('payments.manage') && $user->can('finance.post'));
         Gate::define('manage-own-account', fn (User $user) => ! $user->isFieldBooker());
         Gate::define('manage-employee-commissions', fn (User $user) => (! $user->hasAnyRole(['Booker', 'Salesman']) || $user->hasAnyRole(['Admin', 'Super Admin']))
             && app(PermissionCheck::class)->allowsAny($user, ['commission.manage']));

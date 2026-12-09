@@ -6,6 +6,7 @@ use App\Exports\ReportExport;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Product;
+use App\Services\CustomerMonthlyIncentiveReport;
 use App\Services\CustomerReceiptReport;
 use App\Services\ReportChartData;
 use App\Services\ReportPdfRenderer;
@@ -45,10 +46,11 @@ class ReportController extends Controller
         abort_unless(! isset($meta['permission']) || $request->user()->can($meta['permission']), 403);
         $filters = $request->only('from', 'to', 'customer_id', 'company_id', 'product_id', 'direction', 'expiry_window', 'order');
         $supplierPurchaseValue = $key === SupplierPurchaseValueReport::KEY;
+        $monthlyIncentives = $key === CustomerMonthlyIncentiveReport::KEY;
         if ($supplierPurchaseValue) {
             $filters = $request->validate(['company_id' => 'nullable|integer|exists:companies,id']);
         }
-        if ($key === CustomerReceiptReport::KEY) {
+        if ($key === CustomerReceiptReport::KEY || $monthlyIncentives) {
             $filters = $request->validate([
                 'from' => 'nullable|date_format:Y-m-d',
                 'to' => ['nullable', 'date_format:Y-m-d', ...($request->filled('from') ? ['after_or_equal:from'] : [])],
@@ -59,6 +61,7 @@ class ReportController extends Controller
         if ($request->format !== 'pdf') {
             $data = ReportTotals::roundMoney($data);
         }
+        $reportFile = $monthlyIncentives ? "{$key}-{$data['dates']['from']}-to-{$data['dates']['to']}" : $key;
 
         if ($request->format === 'xlsx') {
             return Excel::download(
@@ -67,17 +70,18 @@ class ReportController extends Controller
                     $data['sections'] ?? [], $data['section_title'] ?? null,
                     $data['context'] ?? null, $data['notes'] ?? [],
                 ),
-                "{$key}-".now()->format('Y-m-d').'.xlsx',
+                ($monthlyIncentives ? $reportFile : "{$key}-".now()->format('Y-m-d')).'.xlsx',
             );
         }
 
         $today = now('Asia/Karachi');
-        $defaultDates = ['from' => $today->copy()->startOfMonth()->toDateString(), 'to' => $today->toDateString()];
+        $defaultDates = $monthlyIncentives ? CustomerMonthlyIncentiveReport::defaultDates()
+            : ['from' => $today->copy()->startOfMonth()->toDateString(), 'to' => $today->toDateString()];
         $hasDates = in_array('date_range', $meta['filters'], true);
         $appliedFilters = Arr::except($filters, ['from', 'to']);
         if ($hasDates) {
             foreach ($defaultDates as $field => $default) {
-                $appliedFilters[$field] = ($filters[$field] ?? null) ?: $default;
+                $appliedFilters[$field] = $monthlyIncentives ? $data['dates'][$field] : (($filters[$field] ?? null) ?: $default);
             }
         }
 
@@ -124,7 +128,7 @@ class ReportController extends Controller
                 'context' => isset($data['supplier_name']) ? $data['period_label'] : ($data['context'] ?? null),
                 'headerLabel' => $data['supplier_name'] ?? implode(' · ', $scopes),
                 'notes' => $data['notes'] ?? [],
-            ], $supplierPurchaseValue ? 'landscape' : null)->stream("{$key}.pdf");
+            ], $supplierPurchaseValue ? 'landscape' : null)->stream("{$reportFile}.pdf");
         }
 
         return Inertia::render('reports/show', [
@@ -150,7 +154,7 @@ class ReportController extends Controller
             'defaultDates' => $defaultDates,
             'options' => fn () => [
                 'customers' => in_array('customer', $meta['filters'])
-                    ? ($key === CustomerReceiptReport::KEY ? Customer::withTrashed() : Customer::active())->orderBy('name')->get(['id', 'name']) : [],
+                    ? ($key === CustomerReceiptReport::KEY || $monthlyIncentives ? Customer::withTrashed() : Customer::active())->orderBy('name')->get(['id', 'name']) : [],
                 'suppliers' => in_array('supplier', $meta['filters'])
                     ? ($supplierPurchaseValue ? Company::withTrashed() : Company::active())->orderBy('name')->get(['id', 'name']) : [],
                 'products' => in_array('product', $meta['filters'])

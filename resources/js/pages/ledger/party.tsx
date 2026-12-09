@@ -1,7 +1,7 @@
 import { MasterStatus, RegisterLayout, RegisterList, RegisterMetric } from '@/components/master-register';
 import AppLayout from '@/layouts/app-layout';
-import { amount, pakistanDate, shiftDate, shortDate, totalAmount, totalMoney } from '@/lib/format';
-import { Head, router } from '@inertiajs/react';
+import { amount, money, pakistanDate, shiftDate, shortDate, totalAmount, totalMoney } from '@/lib/format';
+import { Head, Link, router } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import './party.css';
@@ -22,6 +22,7 @@ interface Props {
     statement: { opening_balance: number; rows: StatementRow[]; closing_balance: number };
     aging: { current: number; '31_60': number; '61_90': number; over_90: number };
     outstanding: number;
+    incentives?: { month: string; due: number; paid: number; pending: number; excess: number }[] | null;
     filters: { from?: string; to?: string };
 }
 
@@ -40,7 +41,7 @@ function EntryType({ type }: { type: string }) {
     return <MasterStatus status={type.replaceAll('_', ' ')} tone={tone} />;
 }
 
-export default function LedgerParty({ party, partyType, statement, aging, outstanding, filters }: Props) {
+export default function LedgerParty({ party, partyType, statement, aging, outstanding, filters, incentives }: Props) {
     const isCustomer = partyType === 'customer';
     const kind = isCustomer ? 'Customer' : 'Supplier';
     const routeName = isCustomer ? 'ledger.customer' : 'ledger.supplier';
@@ -134,6 +135,24 @@ export default function LedgerParty({ party, partyType, statement, aging, outsta
                         </tr></tfoot>
                     </table>}
                 </RegisterList>
+                {isCustomer && incentives && <RegisterList title="Customer incentive ledger" controls={
+                    <div><h2 className="font-semibold">Customer incentive ledger</h2><p className="muted">Separate from this customer’s invoice balance and aging.</p></div>
+                }>
+                    {dense => <table className={dense ? 'dense' : undefined}>
+                        <thead><tr><th scope="col">Month</th><th scope="col" className="r">Pending</th><th scope="col" className="r">Paid</th>
+                            <th scope="col" className="r">Payable</th><th scope="col">Review</th></tr></thead>
+                        <tbody>
+                            {!incentives.length && <tr><td colSpan={5} className="empty">No monthly incentive activity.</td></tr>}
+                            {incentives.map(row => <tr key={row.month}>
+                                <td><Link className="inv" href={route('customer-incentives.index', { customer: party.id, month: row.month })}>{row.month}</Link></td>
+                                <td className="r num">{money(row.pending / 100)}</td>
+                                <td className="r num">{money(row.paid / 100)}</td>
+                                <td className="r num font-semibold">{money(row.due / 100)}</td>
+                                <td>{row.excess > 0 ? `Paid above current calculation: ${money(row.excess / 100)}` : '—'}</td>
+                            </tr>)}
+                        </tbody>
+                    </table>}
+                </RegisterList>}
             </RegisterLayout>
         </div>
     </AppLayout>;

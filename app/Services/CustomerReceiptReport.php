@@ -69,13 +69,14 @@ class CustomerReceiptReport
     }
 
     /** A receipt can have several allocations; subtract its shortage only on the affected invoice. */
-    private function allocated(?Carbon $from = null, ?Carbon $to = null, ?array $invoiceIds = null): Builder
+    private function allocated(?Carbon $from = null, ?Carbon $to = null, ?array $invoiceIds = null, bool $allowPostedRounding = false): Builder
     {
         $allocations = $this->completed($from, $to)
             ->join('payment_allocations as a', 'a.payment_id', '=', 'p.id')
             ->where('a.invoice_type', (new SalesInvoice)->getMorphClass())
             ->when($invoiceIds !== null, fn ($q) => $q->whereIntegerInRaw('a.invoice_id', $invoiceIds))
             ->selectRaw('p.id AS payment_id, a.invoice_id, SUM(a.amount) AS amount, MAX(p.tendered_paisa) AS tendered_paisa')
+            ->when($allowPostedRounding, fn ($q) => $q->selectRaw('MAX(p.received_paisa) AS received_paisa'))
             ->groupBy('p.id', 'a.invoice_id');
 
         $allAllocations = DB::table('payment_allocations')->where('invoice_type', (new SalesInvoice)->getMorphClass())
@@ -90,22 +91,25 @@ class CustomerReceiptReport
                     ->on('shortages.sales_invoice_id', '=', 'allocated.invoice_id'));
     }
 
-    private function allocatedTender(): string
+    private function allocatedTender(bool $allowPostedRounding = false): string
     {
         $allocated = $this->actualAmount('allocated.amount');
         $total = '(all_allocations.amount - COALESCE(all_shortages.paisa, 0) / 100.0)';
-        $tender = '(allocated.tendered_paisa / 100.0)';
+        $tender = $allowPostedRounding
+            ? '(CASE WHEN allocated.received_paisa > allocated.tendered_paisa AND allocated.received_paisa - allocated.tendered_paisa <= 50 THEN allocated.received_paisa ELSE allocated.tendered_paisa END / 100.0)'
+            : '(allocated.tendered_paisa / 100.0)';
 
-        // Do not attribute more than the actual tender when settlement rounded up.
+        // Cash reports use exact tender. Incentives may recognize only the supported
+        // rounding difference, never an unbacked allocation or a shortage.
         return "CASE WHEN $total > $tender THEN $allocated * $tender / $total ELSE $allocated END";
     }
 
-    public function byInvoice(array $invoiceIds): Collection
+    public function byInvoice(array $invoiceIds, ?Carbon $to = null, bool $allowPostedRounding = false): Collection
     {
         if ($invoiceIds === []) return collect();
 
-        return $this->allocated(invoiceIds: $invoiceIds)
-            ->selectRaw('allocated.invoice_id, ROUND(SUM('.$this->allocatedTender().'), 2) AS received')
+        return $this->allocated(to: $to, invoiceIds: $invoiceIds, allowPostedRounding: $allowPostedRounding)
+            ->selectRaw('allocated.invoice_id, ROUND(SUM('.$this->allocatedTender($allowPostedRounding).'), 2) AS received')
             ->groupBy('allocated.invoice_id')->pluck('received', 'invoice_id');
     }
 
