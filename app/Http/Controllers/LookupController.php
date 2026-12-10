@@ -10,6 +10,7 @@ use App\Models\Warehouse;
 use App\Services\IncentiveEngine;
 use App\Services\LedgerService;
 use App\Services\PaymentService;
+use App\Services\PurchasePriceLookup;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -20,6 +21,16 @@ use Illuminate\Validation\Rule;
 class LookupController extends Controller
 {
     public function products(Request $request)
+    {
+        return $this->productResults($request);
+    }
+
+    public function purchaseProducts(Request $request, PurchasePriceLookup $pricing)
+    {
+        return $this->productResults($request, $pricing);
+    }
+
+    private function productResults(Request $request, ?PurchasePriceLookup $pricing = null)
     {
         $warehouseId = (int) ($request->warehouse_id ?: Warehouse::default()->id);
         $query = trim((string) $request->q);
@@ -45,18 +56,19 @@ class LookupController extends Controller
             ->limit(20)
             ->get();
 
-        // Purchase price (cost) is hidden from roles without products.view_cost
-        // (e.g. Bookers) — the key is simply omitted from the payload.
-        $showCost = $showSupplier && $request->user()->can('products.view_cost');
+        // The general search still hides costs; purchase editors have a separate authorized route.
+        $showCost = $showSupplier && ($pricing || $request->user()->can('products.view_cost'));
+        $purchasePrices = $pricing?->latestForProducts($products->modelKeys(), $warehouseId);
 
-        return response()->json($products->map(function (Product $product) use ($showCost, $showSupplier) {
+        return response()->json($products->map(function (Product $product) use ($showCost, $showSupplier, $purchasePrices) {
+            $lastPurchase = $purchasePrices?->get($product->id);
             $row = [
                 'id' => $product->id,
                 'name' => $product->name,
                 'generic_name' => $product->generic_name,
                 'pack_size' => $product->pack_size,
-                'trade_price' => (float) $product->trade_price,
-                'retail_price' => (float) $product->retail_price,
+                'trade_price' => (float) ($lastPurchase->trade_price ?? $product->trade_price),
+                'retail_price' => (float) ($lastPurchase->retail_price ?? $product->retail_price),
                 'tax_percent' => (float) $product->tax_percent,
                 'default_discount_percent' => (float) $product->default_discount_percent,
                 'stock' => (float) ($product->stock ?? 0),
@@ -66,7 +78,7 @@ class LookupController extends Controller
                 $row['company'] = $product->company?->name;
             }
             if ($showCost) {
-                $row['purchase_price'] = (float) $product->purchase_price;
+                $row['purchase_price'] = (float) ($lastPurchase->purchase_rate ?? $product->purchase_price);
             }
 
             return $row;
@@ -97,8 +109,7 @@ class LookupController extends Controller
     }
 
     /**
-     * Every batch of a product (incl. out-of-stock), most-recently received
-     * first — powers the purchase restock dropdown and latest-price prefill.
+     * Normal batches of a product (including exhausted batches) for purchase restocking.
      */
     public function allBatches(Request $request, Product $product)
     {
@@ -106,6 +117,7 @@ class LookupController extends Controller
 
         $batches = $product->batches()
             ->where('warehouse_id', $warehouseId)
+            ->normal()
             ->orderByDesc('id')
             ->get();
 

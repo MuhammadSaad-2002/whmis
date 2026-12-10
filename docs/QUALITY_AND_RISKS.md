@@ -57,6 +57,10 @@ descriptions, list summaries, morph maps, and HTTP smoke coverage.
 
 - Money math: `MarginCalculator` and `resources/js/lib/invoice-math.ts` must stay aligned.
 - Stock mutation: `InventoryService` should remain the single mutation path.
+- Purchase prices default from the latest posted purchase line for the selected
+  warehouse, not the newest batch record or current stock. `PurchaseRestockTest`
+  covers depleted batches, sample/loan exclusion, and preserving old rates
+  when a new batch is posted.
 - Posting/cancellation: invoice, return, sample, loan, and payment cancellation must reverse effects without losing history.
 - Ledger: customer/supplier debit-credit meaning must stay consistent across sales, purchases, returns, and payments.
 - Manual payment allocations must be checked against live invoice balances at

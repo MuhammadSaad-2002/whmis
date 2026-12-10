@@ -146,6 +146,11 @@ verification, Cash & Bank, refunds, and employee commissions.
   The purchase document has a compact header, scrollable item grid, and pinned
   totals. Posting from New saves a draft before using the standard posting
   checks; posted invoices use stored totals and show a stock and margin summary.
+  When selecting a product, the purchase, trade, and retail rates default to
+  its latest posted purchase in that warehouse, even if the stock is sold out.
+  Products with no posted purchase use their product master prices. New rates
+  on a posted purchase become the next defaults; earlier invoices and separate
+  batches keep their rates. Sample and loan batches are not purchase-restock options.
   Supplier balances on the document require ledger access.
 - Sales: list/create/edit/post/cancel/print/summary/net-position under `/sales`.
   The list includes status counts, date presets, sortable net-of-return figures,

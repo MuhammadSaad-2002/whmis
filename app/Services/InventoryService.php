@@ -157,6 +157,9 @@ class InventoryService
     {
         $invoice = $item->invoice;
         $batch = Batch::whereKey($item->batch_id)->lockForUpdate()->firstOrFail();
+        if ($batch->is_sample || $batch->is_loan) {
+            throw new RuntimeException('Sample and loan batches cannot be restocked through a purchase invoice. Select a regular batch or create a new one.');
+        }
 
         $qty = (float) $item->quantity;
         $bonus = (float) $item->bonus_quantity;

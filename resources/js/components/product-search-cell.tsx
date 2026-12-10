@@ -25,6 +25,7 @@ interface Props {
     warehouseId: number;
     companyId?: number;
     showSupplier?: boolean;
+    purchasePricing?: boolean;
     disabled?: boolean;
     /** Increment to force-open the dropdown (F2 pressed elsewhere in the row). */
     openSignal?: number;
@@ -41,11 +42,11 @@ interface Props {
  * Esc closes. While closed, all keys flow to the invoice grid's handler.
  */
 export function ProductSearchCell({
-    value, warehouseId, companyId, showSupplier: includeSupplier = true, disabled, openSignal, onSelect, onGridKeyDown, inputRef,
+    value, warehouseId, companyId, showSupplier: includeSupplier = true, purchasePricing = false, disabled, openSignal, onSelect, onGridKeyDown, inputRef,
 }: Props) {
     const { can, canViewSupplierDetails } = usePermissions();
     const showSupplier = canViewSupplierDetails && includeSupplier;
-    const showCost = canViewSupplierDetails && can('products.view_cost');
+    const showCost = canViewSupplierDetails && (can('products.view_cost') || (purchasePricing && can('purchases.view') && can('purchases.create')));
     // Stacks into a single card row on phones; becomes a table grid from `sm` up.
     const gridCols = !showSupplier
         ? showCost
@@ -81,7 +82,7 @@ export function ProductSearchCell({
             try {
                 const params = new URLSearchParams({ q: query, warehouse_id: String(warehouseId) });
                 if (companyId) params.set('company_id', String(companyId));
-                const response = await fetch(`/lookup/products?${params}`, {
+                const response = await fetch(`/lookup/${purchasePricing ? 'purchase-products' : 'products'}?${params}`, {
                     signal: controller.signal,
                     headers: { Accept: 'application/json' },
                 });
@@ -99,7 +100,7 @@ export function ProductSearchCell({
             clearTimeout(timeout);
             controller.abort();
         };
-    }, [query, open, warehouseId, companyId]);
+    }, [query, open, warehouseId, companyId, purchasePricing]);
 
     // Keep the highlighted row visible.
     useEffect(() => {

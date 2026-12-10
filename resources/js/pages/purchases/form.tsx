@@ -24,7 +24,13 @@ import { ArrowUp, Check, ChevronLeft, Copy, Landmark, Package, Printer, Save, Tr
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
-interface ItemRow {
+interface Prices {
+    purchase_rate: string;
+    trade_price: string;
+    retail_price: string;
+}
+
+interface ItemRow extends Prices {
     product_id: number | null;
     product_name: string;
     batch_id: string; // chosen existing batch to restock, '' = new batch
@@ -32,9 +38,8 @@ interface ItemRow {
     expiry_date: string;
     quantity: string;
     bonus_quantity: string;
-    purchase_rate: string;
-    trade_price: string;
-    retail_price: string;
+    productPrices?: Prices;
+    pickedBatchPrices?: Prices;
     discount_percent: string;
     gst_percent: string;
     remarks: string;
@@ -96,6 +101,25 @@ const emptyRow = (): ItemRow => ({
     retail_price: '', discount_percent: '0.00', gst_percent: '0.00', remarks: '',
 });
 
+const purchaseRate = (value: string | number | undefined): string => {
+    if (value === '' || value === undefined) return '';
+    // Keep sub-paisa rates from the receipt, but show at least two decimal places.
+    const [whole, fraction = ''] = toNumber(value).toFixed(4).split('.');
+    return `${whole}.${fraction.replace(/0+$/, '').padEnd(2, '0')}`;
+};
+
+const previousPricesForNewBatch = (row: ItemRow): Prices | undefined => {
+    const defaults = row.productPrices;
+    const batch = row.pickedBatchPrices;
+    if (!defaults || !batch || !row.batch_id) return undefined;
+
+    return {
+        purchase_rate: row.purchase_rate === batch.purchase_rate ? defaults.purchase_rate : row.purchase_rate,
+        trade_price: row.trade_price === batch.trade_price ? defaults.trade_price : row.trade_price,
+        retail_price: row.retail_price === batch.retail_price ? defaults.retail_price : row.retail_price,
+    };
+};
+
 // Editable columns, in keyboard order.
 const COLS = ['product', 'batch_number', 'expiry_date', 'quantity', 'bonus_quantity',
     'purchase_rate', 'trade_price', 'retail_price', 'discount_percent', 'gst_percent', 'remarks'] as const;
@@ -143,7 +167,7 @@ export default function PurchaseForm({ companies, warehouse, invoice }: Props) {
                   expiry_date: item.expiry_date?.slice(0, 10) ?? '',
                   quantity: String(Number(item.quantity)),
                   bonus_quantity: String(Number(item.bonus_quantity)),
-                  purchase_rate: dec2(item.purchase_rate),
+                  purchase_rate: purchaseRate(item.purchase_rate),
                   trade_price: dec2(item.trade_price),
                   retail_price: dec2(item.retail_price),
                   discount_percent: dec2(item.discount_percent),
@@ -274,27 +298,14 @@ export default function PurchaseForm({ companies, warehouse, invoice }: Props) {
         setRows((r) => r.map((row, i) => (i === rowIndex ? { ...row, [key]: value } : row)));
     };
 
-    // Prefill rate/trade/retail from the product's latest batch (fallback: the
-    // master prices already set by applyProduct).
-    const fetchLatestBatchPrices = async (rowIndex: number, productId: number) => {
-        try {
-            const res = await fetch(`/lookup/products/${productId}/all-batches?warehouse_id=${warehouse.id}`, { headers: { Accept: 'application/json' } });
-            if (!res.ok) return;
-            const batches: { purchase_rate: number; trade_price: number; retail_price: number }[] = await res.json();
-            if (!batches.length) return;
-            const latest = batches[0];
-            setRows((r) => r.map((row, i) => (i === rowIndex && row.product_id === productId && !row.batch_id ? {
-                ...row,
-                purchase_rate: dec2(latest.purchase_rate),
-                trade_price: dec2(latest.trade_price),
-                retail_price: dec2(latest.retail_price),
-            } : row)));
-        } catch {
-            /* ignore */
-        }
-    };
-
     const applyProduct = (rowIndex: number, product: ProductHit) => {
+        // Purchase search already returns the latest posted prices, so no later
+        // network response can replace what the operator types on the invoice.
+        const prices: Prices = {
+            purchase_rate: purchaseRate(product.purchase_price),
+            trade_price: dec2(product.trade_price),
+            retail_price: dec2(product.retail_price),
+        };
         // A product may repeat with a different batch, so no product-level guard.
         setRows((r) =>
             r.map((row, i) =>
@@ -306,9 +317,9 @@ export default function PurchaseForm({ companies, warehouse, invoice }: Props) {
                           batch_id: '',
                           batch_number: '',
                           expiry_date: '',
-                          purchase_rate: dec2(product.purchase_price),
-                          trade_price: dec2(product.trade_price),
-                          retail_price: dec2(product.retail_price),
+                          ...prices,
+                          productPrices: prices,
+                          pickedBatchPrices: undefined,
                           gst_percent: dec2(product.tax_percent ?? 0),
                           discount_percent: dec2(product.default_discount_percent ?? 0),
                       }
@@ -317,7 +328,6 @@ export default function PurchaseForm({ companies, warehouse, invoice }: Props) {
         );
         setRowError(rowIndex, 'product_id', null);
         grid.focusCell(rowIndex, 1); // jump to batch
-        void fetchLatestBatchPrices(rowIndex, product.id);
     };
 
     const removeRow = (index: number) => {
@@ -445,6 +455,7 @@ export default function PurchaseForm({ companies, warehouse, invoice }: Props) {
         const onBlur = (e: React.FocusEvent<HTMLInputElement>) => {
             let value = e.target.value;
             if (isQty) value = String(Math.max(1, toNumber(value)));
+            else if (key === 'purchase_rate') value = purchaseRate(value);
             else if (DECIMAL_KEYS.has(key)) value = dec2(value);
             if (isQty || DECIMAL_KEYS.has(key)) setCell(rowIndex, key, value);
             if (rows[rowIndex].product_id) setRowError(rowIndex, key, cellRule(key, value));
@@ -608,6 +619,7 @@ export default function PurchaseForm({ companies, warehouse, invoice }: Props) {
                                         {readonly ? <span title={row.product_name}>{row.product_name}</span> : <ProductSearchCell
                                             value={row.product_name}
                                             warehouseId={warehouse.id}
+                                            purchasePricing
                                             disabled={readonly}
                                             openSignal={searchSignal.row === rowIndex ? searchSignal.n : 0}
                                             onSelect={(product) => applyProduct(rowIndex, product)}
@@ -635,14 +647,18 @@ export default function PurchaseForm({ companies, warehouse, invoice }: Props) {
                                                     return;
                                                 }
                                                 setRowError(rowIndex, 'batch_number', null);
+                                                const prices: Prices = {
+                                                    purchase_rate: purchaseRate(b.purchase_rate),
+                                                    trade_price: dec2(b.trade_price),
+                                                    retail_price: dec2(b.retail_price),
+                                                };
                                                 setRows((r) => r.map((rw, i) => (i === rowIndex ? {
                                                     ...rw,
                                                     batch_id: String(b.id),
                                                     batch_number: b.batch_number,
                                                     expiry_date: b.expiry_date ?? '',
-                                                    purchase_rate: dec2(b.purchase_rate),
-                                                    trade_price: dec2(b.trade_price),
-                                                    retail_price: dec2(b.retail_price),
+                                                    ...prices,
+                                                    pickedBatchPrices: prices,
                                                 } : rw)));
                                                 grid.focusCell(rowIndex, 3); // proceed to Qty
                                             }}
@@ -653,7 +669,14 @@ export default function PurchaseForm({ companies, warehouse, invoice }: Props) {
                                                     return;
                                                 }
                                                 setRowError(rowIndex, 'batch_number', null);
-                                                setRows((r) => r.map((rw, i) => (i === rowIndex ? { ...rw, batch_id: '', batch_number: number } : rw)));
+                                                setRows((r) => r.map((rw, i) => (i === rowIndex ? {
+                                                    ...rw,
+                                                    ...previousPricesForNewBatch(rw),
+                                                    pickedBatchPrices: undefined,
+                                                    batch_id: '',
+                                                    batch_number: number,
+                                                    expiry_date: rw.batch_id ? '' : rw.expiry_date,
+                                                } : rw)));
                                                 grid.focusCell(rowIndex, 2); // proceed to Expiry (new batch)
                                             }}
                                         />}

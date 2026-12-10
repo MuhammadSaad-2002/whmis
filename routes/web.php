@@ -425,6 +425,8 @@ Route::middleware(['auth', 'licensed'])->group(function () {
     // JSON lookups for the keyboard grid and forms
     Route::prefix('lookup')->group(function () {
         Route::get('products', [LookupController::class, 'products'])->name('lookup.products');
+        Route::get('purchase-products', [LookupController::class, 'purchaseProducts'])
+            ->middleware(['can:purchases.view', 'can:purchases.create', 'can:view-supplier-details'])->name('lookup.purchase-products');
         Route::get('products/{product}/batches', [LookupController::class, 'batches'])->name('lookup.batches');
         Route::get('products/{product}/all-batches', [LookupController::class, 'allBatches'])
             ->middleware('can:view-supplier-details')->name('lookup.all-batches');

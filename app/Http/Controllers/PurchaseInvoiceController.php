@@ -295,7 +295,7 @@ class PurchaseInvoiceController extends Controller
     }
 
     /**
-     * A chosen existing batch (restock) must belong to this product + warehouse.
+     * A chosen restock batch must be normal stock for this product and warehouse.
      * Returns the resolved batch id or null (new batch to be created on post).
      */
     private function resolveBatchId(PurchaseInvoice $invoice, array $item): ?int
@@ -308,11 +308,12 @@ class PurchaseInvoiceController extends Controller
             ->where('id', $item['batch_id'])
             ->where('product_id', $item['product_id'])
             ->where('warehouse_id', $invoice->warehouse_id)
+            ->normal()
             ->first();
 
         if (! $batch) {
             $product = Product::whereKey($item['product_id'])->value('name');
-            throw new RuntimeException("The selected batch does not belong to {$product} in this warehouse.");
+            throw new RuntimeException("Select a regular purchase batch for {$product} in this warehouse. Sample and loan batches cannot be restocked here.");
         }
 
         return (int) $batch->id;
